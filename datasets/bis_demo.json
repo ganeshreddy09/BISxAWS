@@ -1,0 +1,23 @@
+{
+  "dataset_note": "Limited demo: the standard record is sourced from a BIS-hosted guide screenshot; no licence, registration, MSC, or enforcement records are fabricated.",
+  "standards": [
+    {
+      "standard_id": "IS 13108:2019",
+      "designation": "IS 13108 : 2019",
+      "title": "Optics and Photonics - Microscopes - Immersion Liquids for Light Microscopy ( Second Revision )",
+      "status": null,
+      "published_date": null,
+      "source": {
+        "url": "https://www.bis.gov.in/wp-content/uploads/2021/09/STEPS-TO-DOWNLOAD-INDIAN-STANDARDS-1.pdf",
+        "publisher": "Bureau of Indian Standards",
+        "retrieved_at": "2026-12-15T00:00:00Z",
+        "published_at": null,
+        "evidence_type": "official_document",
+        "content_hash": null
+      },
+      "synthetic": false
+    }
+  ],
+  "certifications": [],
+  "public_notices": []
+}

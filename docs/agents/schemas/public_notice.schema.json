@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bisnexus.example/schemas/public_notice.schema.json",
+  "title": "BIS public notice or enforcement record",
+  "type": "object",
+  "required": ["notice_id", "notice_type", "source", "synthetic"],
+  "properties": {
+    "notice_id": {"type": "string", "minLength": 1},
+    "notice_type": {"enum": ["suspension", "cancellation", "expiry", "recall", "enforcement", "court_outcome", "other"]},
+    "subject_identifier": {"type": ["string", "null"]},
+    "subject_name": {"type": ["string", "null"]},
+    "summary": {"type": ["string", "null"]},
+    "published_at": {"type": ["string", "null"], "format": "date"},
+    "effective_at": {"type": ["string", "null"], "format": "date"},
+    "source": {"$ref": "#/$defs/sourceRef"},
+    "synthetic": {"type": "boolean"}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "sourceRef": {
+      "type": "object",
+      "required": ["url", "publisher", "retrieved_at", "evidence_type"],
+      "properties": {
+        "url": {"type": "string", "format": "uri"},
+        "publisher": {"type": "string"},
+        "retrieved_at": {"type": "string", "format": "date-time"},
+        "published_at": {"type": ["string", "null"], "format": "date"},
+        "evidence_type": {"enum": ["official_page", "official_document", "official_app_listing", "authorized_api"]},
+        "content_hash": {"type": ["string", "null"]}
+      },
+      "additionalProperties": false
+    }
+  }
+}
