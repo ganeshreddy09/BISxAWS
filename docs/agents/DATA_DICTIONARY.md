@@ -15,7 +15,7 @@ Normalized model guidance for an MVP. JSON Schemas are in `schemas/`. Persist so
 
 - Identifiers are strings: preserve leading zeroes and punctuation (`CM/L-...`, `R-...`, `IS 13108 : 2019`). Do not parse as numbers.
 - `scheme` is a controlled value: `product_cm_l`, `crs_r_number`, `management_system`, or `unknown`.
-- `status` is a source-reported state, not a BIS Nexus judgment. Suggested values: `active`, `suspended`, `cancelled`, `expired`, `surrendered`, `application`, `unknown`. Store the original source label in `status_raw`.
+- For `Certification`, `status` is normalized to one of `active`, `suspended`, `cancelled`, `expired`, `surrendered`, `application`, or `unknown`, based on source-reported evidence; it is not a BIS Nexus judgment. Preserve the original label in `status_raw`. For `Standard`, status is source text or null; if normalized, preserve that original text in `status_raw`. `PublicNotice` records events and does not assert current certification status.
 - `validity.from` and `.to` are ISO-8601 dates when explicitly available. Null means not supplied, not indefinite.
 - `scope` is source text and may contain varieties, product, standard, brand or site details. Do not normalize away source text.
 - `PublicNotice.effective_at` may be absent or differ from publication date; do not infer it.

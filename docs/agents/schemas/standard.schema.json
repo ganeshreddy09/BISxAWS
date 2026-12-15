@@ -9,6 +9,7 @@
     "designation": {"type": "string", "minLength": 1, "description": "Verbatim designation, preserved as a string."},
     "title": {"type": ["string", "null"]},
     "status": {"type": ["string", "null"]},
+    "status_raw": {"type": ["string", "null"], "description": "Original status text from the source, when a normalized status is used."},
     "published_date": {"type": ["string", "null"], "format": "date"},
     "source": {"$ref": "#/$defs/sourceRef"},
     "synthetic": {"type": "boolean"}
