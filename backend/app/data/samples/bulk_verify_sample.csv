@@ -1,0 +1,7 @@
+identifier,identifier_type,manufacturer_name,standard_ref
+CM/L-1000001,cml,Nexus Demo Metals,SYN-STD-100:2024
+CM/L-1000002,cml,Nexus Demo Metals,SYN-STD-100:2024
+CM/L-1000099,cml,Apex Demo Industries,SYN-STD-100:2024
+CM/L-9999999,cml,Unknown Demo Co,SYN-STD-100:2024
+NOT-A-REAL-ID,cml,Unknown Demo Co,
+R-41000001,crs,Harbour Demo Electronics,SYN-STD-100:2024

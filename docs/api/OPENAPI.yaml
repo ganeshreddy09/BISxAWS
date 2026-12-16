@@ -1,0 +1,321 @@
+openapi: 3.1.0
+info:
+  title: BIS Nexus API
+  version: 0.1.0
+  summary: Local BIS Nexus backend MVP
+  description: >-
+    Certification discovery, CSV identifier checks, supplied-document comparison,
+    passage-grounded compliance questions, and public notice timeline. The default
+    corpus is synthetic demonstration data and contains no official BIS records.
+servers:
+  - url: http://localhost:8000
+    description: Local development server
+tags:
+  - name: Health
+  - name: Dashboard
+  - name: CertiTrace
+  - name: BulkVerify
+  - name: StandardChange
+  - name: ComplianceNavigator
+  - name: TrustLedger
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Backend liveness and selected modes
+      responses:
+        '200':
+          description: Backend is responding
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HealthEnvelope'}
+  /api/v1/dashboard:
+    get:
+      tags: [Dashboard]
+      summary: Dataset counts, modules, and limitations
+      responses:
+        '200':
+          description: Dashboard data
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Envelope'}
+  /api/v1/manufacturers:
+    get:
+      tags: [CertiTrace]
+      summary: Search and paginate manufacturers
+      parameters:
+        - {in: query, name: q, schema: {type: string, maxLength: 200}}
+        - {in: query, name: state, schema: {type: string, maxLength: 80}}
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PageSize'}
+      responses:
+        '200':
+          description: Manufacturer candidates, match explanation and confidence
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaginatedEnvelope'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /api/v1/manufacturers/{manufacturer_id}:
+    get:
+      tags: [CertiTrace]
+      summary: Get one manufacturer and its certifications
+      parameters:
+        - {in: path, name: manufacturer_id, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Manufacturer detail
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Envelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/certifications:
+    get:
+      tags: [CertiTrace]
+      summary: Filter certification records
+      parameters:
+        - {in: query, name: manufacturer_id, schema: {type: string}}
+        - {in: query, name: category, schema: {type: string, enum: [cml, crs, management_system]}}
+        - {in: query, name: record_status, schema: {type: string, enum: [current, historical, unknown, unverified]}}
+        - {in: query, name: identifier, schema: {type: string}}
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PageSize'}
+      responses:
+        '200':
+          description: Certification records with provenance
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaginatedEnvelope'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /api/v1/bulk-verify:
+    post:
+      tags: [BulkVerify]
+      summary: Classify identifiers from a CSV file
+      description: >-
+        Outcomes describe matches within the currently loaded dataset only. An
+        unmatched, unknown, ambiguous or duplicate row is not evidence of fraud,
+        non-compliance, or absence from an official BIS register.
+      parameters:
+        - in: query
+          name: download
+          schema: {type: string, enum: [csv]}
+          description: Return a formula-safe CSV export instead of JSON.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary, description: CSV with an identifier column}
+      responses:
+        '200':
+          description: Verification summary and row outcomes, or CSV when download=csv
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Envelope'}
+            text/csv:
+              schema: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '413':
+          description: Upload exceeds configured byte limit
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+        '415':
+          description: Unsupported upload type
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+  /api/v1/standards:
+    get:
+      tags: [StandardChange]
+      summary: Search and paginate sourced standard metadata
+      description: >-
+        Returns the curated Agent A metadata record(s). A null status is not a
+        current-status determination; this endpoint does not return standard files.
+      parameters:
+        - {in: query, name: q, schema: {type: string, maxLength: 200}}
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PageSize'}
+      responses:
+        '200':
+          description: Standard metadata with source provenance and limitations
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaginatedEnvelope'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /api/v1/standards/compare:
+    post:
+      tags: [StandardChange]
+      summary: Compare two stored or caller-supplied document editions
+      description: Text comparison does not determine legal compliance or official BIS status.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StandardCompareRequest'}
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file_a, file_b]
+              properties:
+                file_a: {type: string, format: binary, description: .txt, .md or text-based PDF}
+                file_b: {type: string, format: binary, description: .txt, .md or text-based PDF}
+                label_a: {type: string}
+                label_b: {type: string}
+                explain_implications: {type: boolean, default: false}
+      responses:
+        '200':
+          description: Clause-level changes, extraction warnings and confidence
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Envelope'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413':
+          description: Either document exceeds configured byte limit
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+        '415':
+          description: Unsupported content or document type
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /api/v1/compliance/query:
+    post:
+      tags: [ComplianceNavigator]
+      summary: Ask a question against indexed document passages
+      description: Weak retrieval returns insufficient evidence; generated interpretation is not an official determination.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ComplianceQueryRequest'}
+      responses:
+        '200':
+          description: Answer, evidence status, passage citations, policy and model metadata
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Envelope'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+        '503':
+          description: Configured AI provider could not complete the request
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+  /api/v1/trust-ledger:
+    get:
+      tags: [TrustLedger]
+      summary: Search and paginate source-linked notice events
+      parameters:
+        - {in: query, name: manufacturer_id, schema: {type: string}}
+        - {in: query, name: event_type, schema: {type: string, enum: [certification_granted, certification_status_notice, publication, enforcement_notice]}}
+        - {in: query, name: event_time_context, schema: {type: string, enum: [historical, current]}}
+        - {in: query, name: link_status, schema: {type: string, enum: [linked, unlinked]}}
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PageSize'}
+      responses:
+        '200':
+          description: Events with source and provenance fields
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaginatedEnvelope'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+components:
+  parameters:
+    Page:
+      {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+    PageSize:
+      {in: query, name: page_size, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+  responses:
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    BadRequest:
+      description: Invalid request or upload
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    NotFound:
+      description: Requested record was not found in the loaded corpus
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+  schemas:
+    Envelope:
+      type: object
+      required: [data, warnings]
+      properties:
+        data: {}
+        warnings: {type: array, items: {type: string}}
+        meta: {$ref: '#/components/schemas/PageMeta'}
+    PaginatedEnvelope:
+      allOf:
+        - {$ref: '#/components/schemas/Envelope'}
+        - type: object
+          required: [meta]
+          properties:
+            meta: {$ref: '#/components/schemas/PageMeta'}
+    HealthEnvelope:
+      type: object
+      required: [data, warnings]
+      properties:
+        data:
+          type: object
+          required: [status, mode, data_backend, ai_provider, version]
+          properties:
+            status: {type: string, const: ok}
+            mode: {type: string}
+            data_backend: {type: string}
+            ai_provider: {type: string}
+            version: {type: string}
+        warnings: {type: array, items: {type: string}}
+    PageMeta:
+      type: object
+      required: [page, page_size, total, pages]
+      properties:
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
+        pages: {type: integer}
+    ProductContext:
+      type: object
+      properties:
+        product_name: {type: [string, 'null']}
+        category: {type: [string, 'null']}
+        materials: {type: array, items: {type: string}, default: []}
+        standard_ref: {type: [string, 'null']}
+    ComplianceQueryRequest:
+      type: object
+      required: [question]
+      properties:
+        question: {type: string, minLength: 3, maxLength: 2000}
+        product_context: {$ref: '#/components/schemas/ProductContext'}
+        document_ids: {type: [array, 'null'], items: {type: string}}
+        use_ai_explanation: {type: boolean, default: true}
+    StandardCompareRequest:
+      type: object
+      properties:
+        document_id_a: {type: [string, 'null']}
+        document_id_b: {type: [string, 'null']}
+        text_a: {type: [string, 'null'], maxLength: 200000}
+        text_b: {type: [string, 'null'], maxLength: 200000}
+        label_a: {type: string, default: Document A}
+        label_b: {type: string, default: Document B}
+        explain_implications: {type: boolean, default: false}
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code: {type: string}
+            message: {type: string}
+            details: {type: array, items: {type: object, additionalProperties: true}}
