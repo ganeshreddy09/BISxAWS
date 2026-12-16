@@ -1,0 +1,308 @@
+{
+  "dataset": {
+    "dataset_id": "bis-nexus-synthetic-demo-v1",
+    "classification": "synthetic_demo",
+    "official_bis_records": false,
+    "agent_a_dataset_present": true,
+    "built_on": "2026-12-15",
+    "limitation": "These fixtures are synthetic records written for local API tests. They are not official BIS certification records, enforcement records, or standard text. The separate Agent A curated catalog contains one sourced standard metadata record and no certification or public-notice records."
+  },
+  "manufacturers": [
+    {
+      "manufacturer_id": "mfr_syn_001",
+      "legal_name": "Nexus Demo Metals Private Limited",
+      "city": "Pune",
+      "state": "Maharashtra",
+      "country": "India",
+      "aliases": ["Nexus Demo Metals"]
+    },
+    {
+      "manufacturer_id": "mfr_syn_002",
+      "legal_name": "Apex Demo Industries Private Limited",
+      "city": "Ahmedabad",
+      "state": "Gujarat",
+      "country": "India",
+      "aliases": ["Apex Demo Industries Ahmedabad"]
+    },
+    {
+      "manufacturer_id": "mfr_syn_003",
+      "legal_name": "Apex Demo Industries Private Limited",
+      "city": "Ludhiana",
+      "state": "Punjab",
+      "country": "India",
+      "aliases": ["Apex Demo Industries Ludhiana"]
+    },
+    {
+      "manufacturer_id": "mfr_syn_004",
+      "legal_name": "Harbour Demo Electronics Limited",
+      "city": "Noida",
+      "state": "Uttar Pradesh",
+      "country": "India",
+      "aliases": ["Harbour Demo Electronics"]
+    },
+    {
+      "manufacturer_id": "mfr_syn_005",
+      "legal_name": "Riverbank Demo Components",
+      "city": "Kochi",
+      "state": "Kerala",
+      "country": "India",
+      "aliases": []
+    }
+  ],
+  "certifications": [
+    {
+      "certification_id": "cert_syn_001",
+      "manufacturer_id": "mfr_syn_001",
+      "category": "cml",
+      "identifier": "CM/L-1000001",
+      "record_status": "current",
+      "lifecycle_status": "active",
+      "standard_ref": "SYN-STD-100:2024",
+      "product_or_scope": "Synthetic demo structural widget",
+      "provenance": {
+        "classification": "synthetic_demo",
+        "source_url": null,
+        "retrieved_at": null,
+        "note": "Synthetic demonstration record. Not an official BIS record and not retrieved from a BIS register."
+      }
+    },
+    {
+      "certification_id": "cert_syn_002",
+      "manufacturer_id": "mfr_syn_001",
+      "category": "cml",
+      "identifier": "CM/L-1000002",
+      "record_status": "historical",
+      "lifecycle_status": "expired",
+      "standard_ref": "SYN-STD-100:2024",
+      "product_or_scope": "Synthetic demo structural widget, earlier fixture",
+      "provenance": {
+        "classification": "synthetic_demo",
+        "source_url": null,
+        "retrieved_at": null,
+        "note": "Synthetic demonstration record. Lifecycle status expired is present only because this fixture states it."
+      }
+    },
+    {
+      "certification_id": "cert_syn_003",
+      "manufacturer_id": "mfr_syn_004",
+      "category": "crs",
+      "identifier": "R-41000001",
+      "record_status": "current",
+      "lifecycle_status": "active",
+      "standard_ref": "SYN-STD-100:2024",
+      "product_or_scope": "Synthetic demo electronic widget",
+      "provenance": {
+        "classification": "synthetic_demo",
+        "source_url": null,
+        "retrieved_at": null,
+        "note": "Synthetic demonstration record. Not an official CRS registration."
+      }
+    },
+    {
+      "certification_id": "cert_syn_004",
+      "manufacturer_id": "mfr_syn_004",
+      "category": "crs",
+      "identifier": "R-41000002",
+      "record_status": "historical",
+      "lifecycle_status": "suspended",
+      "standard_ref": "SYN-STD-100:2024",
+      "product_or_scope": "Synthetic demo electronic widget, earlier fixture",
+      "provenance": {
+        "classification": "synthetic_demo",
+        "source_url": null,
+        "retrieved_at": null,
+        "note": "Synthetic demonstration record. Lifecycle status suspended is present only because this fixture states it."
+      }
+    },
+    {
+      "certification_id": "cert_syn_005",
+      "manufacturer_id": "mfr_syn_002",
+      "category": "management_system",
+      "identifier": "MSC-SYN1001",
+      "record_status": "current",
+      "lifecycle_status": "active",
+      "standard_ref": "SYN-MSC-DEMO",
+      "product_or_scope": "Synthetic quality-system fixture for the Ahmedabad company",
+      "provenance": {
+        "classification": "synthetic_demo",
+        "source_url": null,
+        "retrieved_at": null,
+        "note": "Synthetic demonstration record. Not an official management-system certificate."
+      }
+    },
+    {
+      "certification_id": "cert_syn_006",
+      "manufacturer_id": "mfr_syn_003",
+      "category": "management_system",
+      "identifier": "MSC-SYN1002",
+      "record_status": "historical",
+      "lifecycle_status": "cancelled",
+      "standard_ref": "SYN-MSC-DEMO",
+      "product_or_scope": "Synthetic quality-system fixture for the Ludhiana company",
+      "provenance": {
+        "classification": "synthetic_demo",
+        "source_url": null,
+        "retrieved_at": null,
+        "note": "Synthetic demonstration record. Lifecycle status cancelled is present only because this fixture states it."
+      }
+    },
+    {
+      "certification_id": "cert_syn_007",
+      "manufacturer_id": "mfr_syn_002",
+      "category": "cml",
+      "identifier": "CM/L-1000099",
+      "record_status": "current",
+      "lifecycle_status": "active",
+      "standard_ref": "SYN-STD-100:2024",
+      "product_or_scope": "Ambiguous synthetic licence shared with another fixture",
+      "provenance": {
+        "classification": "synthetic_demo",
+        "source_url": null,
+        "retrieved_at": null,
+        "note": "Synthetic demonstration record intentionally sharing an identifier with cert_syn_008."
+      }
+    },
+    {
+      "certification_id": "cert_syn_008",
+      "manufacturer_id": "mfr_syn_003",
+      "category": "cml",
+      "identifier": "CM/L-1000099",
+      "record_status": "unverified",
+      "lifecycle_status": null,
+      "standard_ref": "SYN-STD-100:2024",
+      "product_or_scope": "Ambiguous synthetic licence shared with another fixture",
+      "provenance": {
+        "classification": "synthetic_demo",
+        "source_url": null,
+        "retrieved_at": null,
+        "note": "Synthetic demonstration record. No lifecycle status is stored because this fixture does not state one."
+      }
+    },
+    {
+      "certification_id": "cert_syn_009",
+      "manufacturer_id": "mfr_syn_005",
+      "category": "cml",
+      "identifier": "CM/L-1000008",
+      "record_status": "unknown",
+      "lifecycle_status": null,
+      "standard_ref": null,
+      "product_or_scope": "Synthetic record with unknown status",
+      "provenance": {
+        "classification": "synthetic_demo",
+        "source_url": null,
+        "retrieved_at": null,
+        "note": "Synthetic demonstration record. Status is unknown. No lifecycle status is stored."
+      }
+    },
+    {
+      "certification_id": "cert_syn_010",
+      "manufacturer_id": "mfr_syn_001",
+      "category": "crs",
+      "identifier": "R-41000099",
+      "record_status": "unverified",
+      "lifecycle_status": null,
+      "standard_ref": null,
+      "product_or_scope": "Synthetic record that was not verified against a source",
+      "provenance": {
+        "classification": "synthetic_demo",
+        "source_url": null,
+        "retrieved_at": null,
+        "note": "Synthetic demonstration record. Status is unverified. No lifecycle status is stored."
+      }
+    }
+  ],
+  "trust_events": [
+    {
+      "event_id": "evt_syn_001",
+      "event_type": "certification_granted",
+      "title": "Synthetic grant notice for CM/L-1000001",
+      "summary": "Synthetic illustration of a publication that records a grant for fixture CM/L-1000001. This is not a real BIS notice.",
+      "publication_date": "2024-01-15",
+      "source_url": null,
+      "event_time_context": "historical",
+      "manufacturer_id": "mfr_syn_001",
+      "link_status": "linked",
+      "link_explanation": "The fixture explicitly stores manufacturer_id mfr_syn_001, so the link is supported by this dataset.",
+      "provenance": {
+        "classification": "synthetic_demo",
+        "source_url": null,
+        "retrieved_at": null,
+        "note": "Synthetic demonstration event. Not an official publication."
+      }
+    },
+    {
+      "event_id": "evt_syn_002",
+      "event_type": "certification_status_notice",
+      "title": "Synthetic status notice for CM/L-1000002",
+      "summary": "Synthetic illustration that fixture CM/L-1000002 carries lifecycle status expired. This does not describe a real manufacturer.",
+      "publication_date": "2025-06-01",
+      "source_url": null,
+      "event_time_context": "historical",
+      "manufacturer_id": "mfr_syn_001",
+      "link_status": "linked",
+      "link_explanation": "The fixture explicitly stores manufacturer_id mfr_syn_001, so the link is supported by this dataset.",
+      "provenance": {
+        "classification": "synthetic_demo",
+        "source_url": null,
+        "retrieved_at": null,
+        "note": "Synthetic demonstration event. Not an official publication."
+      }
+    },
+    {
+      "event_id": "evt_syn_003",
+      "event_type": "publication",
+      "title": "Synthetic publication without a manufacturer link",
+      "summary": "A synthetic notice mentions a metals manufacturer without a name that matches one dataset record. No manufacturer link was created.",
+      "publication_date": "2023-11-02",
+      "source_url": null,
+      "event_time_context": "historical",
+      "manufacturer_id": null,
+      "link_status": "unlinked",
+      "link_explanation": "The text does not identify a single manufacturer record. Linking it would not be supported by evidence.",
+      "provenance": {
+        "classification": "synthetic_demo",
+        "source_url": null,
+        "retrieved_at": null,
+        "note": "Synthetic demonstration event. Not an official publication."
+      }
+    },
+    {
+      "event_id": "evt_syn_004",
+      "event_type": "certification_status_notice",
+      "title": "Synthetic status notice for R-41000002",
+      "summary": "Synthetic illustration that fixture R-41000002 carries lifecycle status suspended. This does not describe a real registration.",
+      "publication_date": "2025-09-20",
+      "source_url": null,
+      "event_time_context": "historical",
+      "manufacturer_id": "mfr_syn_004",
+      "link_status": "linked",
+      "link_explanation": "The fixture explicitly stores manufacturer_id mfr_syn_004, so the link is supported by this dataset.",
+      "provenance": {
+        "classification": "synthetic_demo",
+        "source_url": null,
+        "retrieved_at": null,
+        "note": "Synthetic demonstration event. Not an official publication."
+      }
+    }
+  ],
+  "documents": [
+    {
+      "document_id": "doc_syn_std_100_2024",
+      "name": "Synthetic Demo Product Safety Specification",
+      "edition": "2024",
+      "classification": "synthetic_illustrative",
+      "copyright_note": "Original text written for this demo. Not a Bureau of Indian Standards publication and not copied from an IS standard.",
+      "media_type": "text/plain",
+      "text": "DOCUMENT Synthetic Demo Product Safety Specification\nDOCUMENT_ID SYN-STD-100\nEDITION 2024\nCLASSIFICATION synthetic illustrative text for software testing\nThis document is not a Bureau of Indian Standards publication.\n\nPAGE 1\nCLAUSE 1 Scope\nThis synthetic specification applies to demo widgets intended for indoor demonstration stands.\n\nCLAUSE 2 Materials\nDemo widgets shall be formed from listed demo polymer grade DP-1.\n\nPAGE 2\nCLAUSE 3 Marking\nEach demo widget shall carry a durable demo batch code and the synthetic specification identifier SYN-STD-100.\n\nCLAUSE 5 Packaging\nDemo widgets shall be packed in a single synthetic carton marked demonstration only.\n"
+    },
+    {
+      "document_id": "doc_syn_std_100_2026",
+      "name": "Synthetic Demo Product Safety Specification",
+      "edition": "2026",
+      "classification": "synthetic_illustrative",
+      "copyright_note": "Original text written for this demo. Not a Bureau of Indian Standards publication and not copied from an IS standard.",
+      "media_type": "text/plain",
+      "text": "DOCUMENT Synthetic Demo Product Safety Specification\nDOCUMENT_ID SYN-STD-100\nEDITION 2026\nCLASSIFICATION synthetic illustrative text for software testing\nThis document is not a Bureau of Indian Standards publication.\n\nPAGE 1\nCLAUSE 1 Scope\nThis synthetic specification applies to demo widgets intended for indoor demonstration stands.\n\nCLAUSE 2 Materials\nDemo widgets shall be formed from listed demo polymer grade DP-2 or DP-1.\n\nPAGE 2\nCLAUSE 3 Marking\nEach demo widget shall carry a durable demo batch code and the synthetic specification identifier SYN-STD-100.\n\nPAGE 3\nCLAUSE 4 Labelling location\nThe demo batch code shall be placed on the widget base where it remains visible on the demonstration stand.\n"
+    }
+  ]
+}

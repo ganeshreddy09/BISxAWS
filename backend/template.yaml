@@ -1,0 +1,169 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  BIS Nexus API packaging template. Do not deploy, create stacks, or enable
+  Bedrock model access without explicit approval. AI_PROVIDER defaults to mock
+  so a future deploy does not call Amazon Bedrock until that variable is changed.
+
+Parameters:
+  BedrockRegion:
+    Type: String
+    Default: ap-south-1
+    Description: Region assumed for Bedrock model ARNs. Confirm model availability before any deploy.
+  ChatModelId:
+    Type: String
+    Default: amazon.nova-micro-v1:0
+    Description: Bedrock chat model ID passed to the Converse API when AI_PROVIDER=bedrock.
+  EmbedModelId:
+    Type: String
+    Default: amazon.titan-embed-text-v2:0
+    Description: Bedrock embedding model ID used only when AI_PROVIDER=bedrock.
+  CorsOrigin:
+    Type: String
+    Default: http://localhost:5173
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures:
+      - arm64
+    Timeout: 29
+    MemorySize: 512
+    Tracing: PassThrough
+
+Resources:
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref CorsOrigin
+        AllowMethods:
+          - GET
+          - POST
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+          - X-Request-ID
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: app.main.handler
+      Description: BIS Nexus API. Mock AI unless AI_PROVIDER is changed.
+      MemorySize: 512
+      Timeout: 29
+      Environment:
+        Variables:
+          APP_ENV: aws
+          DATA_BACKEND: dynamodb
+          AI_PROVIDER: mock
+          AWS_REGION: !Ref AWS::Region
+          BEDROCK_REGION: !Ref BedrockRegion
+          BEDROCK_CHAT_MODEL_ID: !Ref ChatModelId
+          BEDROCK_EMBED_MODEL_ID: !Ref EmbedModelId
+          DYNAMODB_TABLE_NAME: !Ref RecordsTable
+          S3_BUCKET_NAME: !Ref DocumentsBucket
+          CORS_ORIGINS: !Ref CorsOrigin
+          LOG_LEVEL: INFO
+          RETRIEVAL_SCORE_THRESHOLD: "0.25"
+      Events:
+        Proxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: ANY
+            Path: /{proxy+}
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: GET
+            Path: /health
+      Policies:
+        - Statement:
+            - Sid: DynamoQueryAndGet
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Query
+              Resource:
+                - !GetAtt RecordsTable.Arn
+                - !Sub "${RecordsTable.Arn}/index/*"
+            - Sid: DocumentsObjectReadWrite
+              Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+              Resource: !Sub "${DocumentsBucket.Arn}/*"
+            - Sid: BedrockConfiguredModelsOnly
+              Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:InvokeModelWithResponseStream
+                - bedrock:Converse
+                - bedrock:ConverseStream
+              Resource:
+                - !Sub "arn:aws:bedrock:${BedrockRegion}::foundation-model/${ChatModelId}"
+                - !Sub "arn:aws:bedrock:${BedrockRegion}::foundation-model/${EmbedModelId}"
+    Metadata:
+      BuildMethod: python3.12
+
+  RecordsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: manufacturer_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: manufacturer-index
+          KeySchema:
+            - AttributeName: manufacturer_id
+              KeyType: HASH
+            - AttributeName: SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: false
+
+  DocumentsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortIncompleteMultipart
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 3
+
+Outputs:
+  ApiBaseUrl:
+    Description: HTTP API base URL with no path suffix.
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  RecordsTableName:
+    Value: !Ref RecordsTable
+  DocumentsBucketName:
+    Value: !Ref DocumentsBucket

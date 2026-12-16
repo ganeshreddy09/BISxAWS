@@ -1,0 +1,8 @@
+tests/
+var/
+.pytest_cache/
+.venv/
+venv/
+**/__pycache__/**
+.env
+.aws-sam/
