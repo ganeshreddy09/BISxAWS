@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bisnexus.example/schemas/certification.schema.json",
+  "title": "BIS certification or registration assertion",
+  "type": "object",
+  "required": ["certification_id", "scheme", "identifier", "status", "source", "synthetic"],
+  "properties": {
+    "certification_id": {"type": "string", "minLength": 1},
+    "scheme": {"enum": ["product_cm_l", "crs_r_number", "management_system", "unknown"]},
+    "identifier": {"type": "string", "minLength": 1},
+    "holder": {"type": ["string", "null"]},
+    "manufacturer": {"type": ["string", "null"]},
+    "scope": {"type": ["string", "null"], "description": "Verbatim source scope/varieties/brands/site text where supplied."},
+    "status": {"enum": ["active", "suspended", "cancelled", "expired", "surrendered", "application", "unknown"]},
+    "status_raw": {"type": ["string", "null"]},
+    "validity": {
+      "type": "object",
+      "properties": {
+        "from": {"type": ["string", "null"], "format": "date"},
+        "to": {"type": ["string", "null"], "format": "date"}
+      },
+      "additionalProperties": false
+    },
+    "source": {"$ref": "#/$defs/sourceRef"},
+    "synthetic": {"type": "boolean"}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "sourceRef": {
+      "type": "object",
+      "required": ["url", "publisher", "retrieved_at", "evidence_type"],
+      "properties": {
+        "url": {"type": "string", "format": "uri"},
+        "publisher": {"type": "string"},
+        "retrieved_at": {"type": "string", "format": "date-time"},
+        "published_at": {"type": ["string", "null"], "format": "date"},
+        "evidence_type": {"enum": ["official_page", "official_document", "official_app_listing", "authorized_api"]},
+        "content_hash": {"type": ["string", "null"]}
+      },
+      "additionalProperties": false
+    }
+  }
+}

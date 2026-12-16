@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bisnexus.example/schemas/standard.schema.json",
+  "title": "BIS Indian Standard metadata",
+  "type": "object",
+  "required": ["standard_id", "designation", "source", "synthetic"],
+  "properties": {
+    "standard_id": {"type": "string", "minLength": 1},
+    "designation": {"type": "string", "minLength": 1, "description": "Verbatim designation, preserved as a string."},
+    "title": {"type": ["string", "null"]},
+    "status": {"type": ["string", "null"]},
+    "status_raw": {"type": ["string", "null"], "description": "Original status text from the source, when a normalized status is used."},
+    "published_date": {"type": ["string", "null"], "format": "date"},
+    "source": {"$ref": "#/$defs/sourceRef"},
+    "synthetic": {"type": "boolean"}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "sourceRef": {
+      "type": "object",
+      "required": ["url", "publisher", "retrieved_at", "evidence_type"],
+      "properties": {
+        "url": {"type": "string", "format": "uri"},
+        "publisher": {"type": "string"},
+        "retrieved_at": {"type": "string", "format": "date-time"},
+        "published_at": {"type": ["string", "null"], "format": "date"},
+        "evidence_type": {"enum": ["official_page", "official_document", "official_app_listing", "authorized_api"]},
+        "content_hash": {"type": ["string", "null"]}
+      },
+      "additionalProperties": false
+    }
+  }
+}
