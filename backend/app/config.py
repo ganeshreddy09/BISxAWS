@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +21,8 @@ class Settings(BaseSettings):
     bedrock_embed_model_id: str = "amazon.titan-embed-text-v2:0"
     dynamodb_table_name: str = "bis-nexus-mvp"
     dynamodb_endpoint_url: str | None = None
+    dynamodb_query_max_pages: int = Field(default=100, ge=1)
+    dynamodb_query_max_items: int = Field(default=10000, ge=1)
     s3_bucket_name: str = "bis-nexus-mvp-documents"
     s3_endpoint_url: str | None = None
     local_data_dir: str = ""
@@ -27,8 +30,11 @@ class Settings(BaseSettings):
     max_upload_bytes: int = 1_048_576
     max_bulk_rows: int = 1000
     log_level: str = "INFO"
-    retrieval_score_threshold: float = 0.25
+    retrieval_score_threshold: float = Field(default=0.25, gt=0, le=1, allow_inf_nan=False)
     retrieval_top_k: int = 4
+    rag_max_documents: int = Field(default=100, ge=1)
+    rag_max_chunks: int = Field(default=1000, ge=1)
+    rag_max_document_chars: int = Field(default=200000, ge=1)
 
     model_config = SettingsConfigDict(
         env_file=".env",

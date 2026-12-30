@@ -61,7 +61,6 @@ Resources:
           APP_ENV: aws
           DATA_BACKEND: dynamodb
           AI_PROVIDER: mock
-          AWS_REGION: !Ref AWS::Region
           BEDROCK_REGION: !Ref BedrockRegion
           BEDROCK_CHAT_MODEL_ID: !Ref ChatModelId
           BEDROCK_EMBED_MODEL_ID: !Ref EmbedModelId

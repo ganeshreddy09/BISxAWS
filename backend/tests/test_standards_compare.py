@@ -107,3 +107,22 @@ def test_multipart_text_and_invalid_pdf(client):
     )
     assert rejected.status_code == 400
     assert rejected.json()["error"]["code"] == "INVALID_DOCUMENT"
+
+
+def test_multipart_explanation_and_missing_upload(client):
+    files = {
+        "file_a": ("a.txt", b"PAGE 1\nCLAUSE 1 Scope\nOriginal scope.\n", "text/plain"),
+        "file_b": ("b.txt", b"PAGE 1\nCLAUSE 1 Scope\nRevised scope.\n", "text/plain"),
+    }
+    response = client.post("/api/v1/standards/compare", files=files, data={"explain_implications": "true"})
+    assert response.status_code == 200
+    result = response.json()["data"]
+    assert result["summary"]["modified"] == 1
+    assert "Mock AI provider" in result["implications"]
+    assert "clause 1" in result["implications"]
+
+    missing = client.post(
+        "/api/v1/standards/compare", files={"file_a": files["file_a"]}, data={"explain_implications": "true"}
+    )
+    assert missing.status_code == 400
+    assert missing.json()["error"]["code"] == "INVALID_REQUEST"

@@ -6,14 +6,12 @@ It does not create tables and it does not seed an AWS account.
 
 from __future__ import annotations
 
-import logging
-
 from boto3.dynamodb.conditions import Key
+from pydantic import ValidationError
 
+from app.core.errors import APIError
 from app.models.domain import Certification, CorpusDocument, Manufacturer, Standard, TrustEvent
 from app.repositories.seed_loader import load_bis_demo
-
-logger = logging.getLogger(__name__)
 
 EXTERNAL_DATASET = {
     "dataset_id": "dynamodb",
@@ -30,8 +28,12 @@ EXTERNAL_DATASET = {
 
 
 class DynamoRepository:
-    def __init__(self, table):
+    def __init__(self, table, max_query_pages: int = 100, max_query_items: int = 10000):
+        if max_query_pages < 1 or max_query_items < 1:
+            raise ValueError("DynamoDB query bounds must be positive.")
         self._table = table
+        self._max_query_pages = max_query_pages
+        self._max_query_items = max_query_items
         self.dataset_meta = dict(EXTERNAL_DATASET)
         self._standards = [Standard.model_validate(item) for item in load_bis_demo()["standards"]]
 
@@ -43,11 +45,8 @@ class DynamoRepository:
         )
 
     def get_manufacturer(self, manufacturer_id: str) -> Manufacturer | None:
-        response = self._table.get_item(Key={"PK": "MANUFACTURER", "SK": manufacturer_id})
-        item = response.get("Item")
-        if not item:
-            return None
-        return _model(Manufacturer, item)
+        item = self._get_item("MANUFACTURER", manufacturer_id)
+        return _model(Manufacturer, item) if item is not None else None
 
     def list_certifications(
         self,
@@ -93,30 +92,107 @@ class DynamoRepository:
         return [_model(CorpusDocument, item) for item in self._query_type("DOCUMENT")]
 
     def get_document(self, document_id: str) -> CorpusDocument | None:
-        response = self._table.get_item(Key={"PK": "DOCUMENT", "SK": document_id})
-        item = response.get("Item")
-        if not item:
+        item = self._get_item("DOCUMENT", document_id)
+        return _model(CorpusDocument, item) if item is not None else None
+
+    def _get_item(self, entity_type: str, identifier: str) -> dict | None:
+        response = self._table.get_item(Key={"PK": entity_type, "SK": identifier})
+        if not isinstance(response, dict):
+            raise APIError(503, "INVALID_DATA_RESPONSE", "The lookup returned an invalid response.")
+        if "Item" not in response:
             return None
-        return _model(CorpusDocument, item)
+        item = response["Item"]
+        _validate_identity(item, entity_type, None)
+        if item["SK"] != identifier:
+            raise APIError(503, "INVALID_DATA_RESPONSE", "The lookup returned an unexpected key.")
+        return item
 
     def list_standards(self) -> list[Standard]:
         return sorted(self._standards, key=lambda item: item.standard_id)
 
     def _query_type(self, entity_type: str) -> list[dict]:
-        response = self._table.query(KeyConditionExpression=Key("PK").eq(entity_type))
-        return list(response.get("Items", []))
+        conditions = {"KeyConditionExpression": Key("PK").eq(entity_type)}
+        if entity_type == "DOCUMENT":
+            conditions["ConsistentRead"] = True
+        return self._query_all(entity_type=entity_type, **conditions)
 
     def _query_manufacturer(self, manufacturer_id: str, entity_type: str) -> list[dict]:
-        response = self._table.query(
+        items = self._query_all(
+            manufacturer_id=manufacturer_id,
             IndexName="manufacturer-index",
             KeyConditionExpression=Key("manufacturer_id").eq(manufacturer_id),
         )
-        return [item for item in response.get("Items", []) if item.get("PK") == entity_type]
+        for item in items:
+            if item["PK"] in {"DOCUMENT", "CERTIFICATION"}:
+                _validate_payload_identity(item)
+        return [item for item in items if item.get("PK") == entity_type]
+
+    def _query_all(self, *, entity_type=None, manufacturer_id=None, **conditions) -> list[dict]:
+        """Read a bounded query completely or fail without returning partial results."""
+        items = []
+        start_key = None
+        for _ in range(self._max_query_pages):
+            remaining = self._max_query_items - len(items)
+            if remaining <= 0:
+                break
+            kwargs = {**conditions, "Limit": remaining}
+            if start_key:
+                kwargs["ExclusiveStartKey"] = start_key
+            try:
+                response = self._table.query(**kwargs)
+            except Exception as exc:
+                raise APIError(503, "DATA_QUERY_FAILED", "The data query could not be completed.") from exc
+            if not isinstance(response, dict) or not isinstance(response.get("Items"), list):
+                raise APIError(503, "INVALID_DATA_RESPONSE", "The data query returned an invalid response.")
+            page = response["Items"]
+            for item in page:
+                _validate_identity(item, entity_type, manufacturer_id)
+            key = response.get("LastEvaluatedKey", {})
+            if key != {}:
+                _validate_identity(key, entity_type, manufacturer_id, key_only=True)
+            items.extend(page)
+            start_key = key
+            if not start_key:
+                return items
+        raise APIError(
+            503, "DATA_QUERY_LIMIT_EXCEEDED",
+            "The data query exceeded its configured safety limit. Results are unavailable.",
+        )
+
+
+def _validate_identity(item, entity_type, manufacturer_id, key_only=False):
+    required = {"PK", "SK"} | ({"manufacturer_id"} if manufacturer_id is not None else set())
+    if (not isinstance(item, dict) or
+            (key_only and set(item) != required) or
+            any(not isinstance(item.get(name), str) or not item[name] for name in required) or
+            (entity_type is not None and item["PK"] != entity_type) or
+            (manufacturer_id is not None and item["PK"] not in {"MANUFACTURER", "CERTIFICATION", "TRUST_EVENT", "DOCUMENT"}) or
+            (manufacturer_id is not None and item["manufacturer_id"] != manufacturer_id)):
+        raise APIError(503, "INVALID_DATA_RESPONSE", "The data query returned an invalid key or item identity.")
+
+
+def _validate_payload_identity(item: dict) -> None:
+    payload = item.get("payload")
+    if not isinstance(payload, dict):
+        raise APIError(503, "INVALID_DATA_RESPONSE", "The record payload is missing or invalid.")
+    if item.get("PK") == "DOCUMENT":
+        matches = isinstance(item.get("SK"), str) and bool(item["SK"]) and payload.get("document_id") == item["SK"]
+    elif item.get("PK") == "CERTIFICATION":
+        identity = item.get("manufacturer_id")
+        matches = isinstance(identity, str) and bool(identity) and payload.get("manufacturer_id") == identity
+    else:
+        return
+    if not matches:
+        raise APIError(503, "INVALID_DATA_RESPONSE", "The record payload identity does not match its key.")
 
 
 def _model(model_type, item: dict):
+    if model_type in (CorpusDocument, Certification):
+        _validate_payload_identity(item)
     payload = item.get("payload")
     if not isinstance(payload, dict):
-        logger.warning("Skipping DynamoDB item without a payload map pk=%s", item.get("PK"))
-        raise ValueError("DynamoDB item payload is missing.")
-    return model_type.model_validate(payload)
+        raise APIError(503, "INVALID_DATA_RESPONSE", "The record payload is missing or invalid.")
+    try:
+        return model_type.model_validate(payload)
+    except ValidationError as exc:
+        raise APIError(503, "INVALID_DATA_RESPONSE", "The record payload failed validation.") from exc

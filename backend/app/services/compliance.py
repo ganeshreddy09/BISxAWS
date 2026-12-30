@@ -30,14 +30,14 @@ def answer_query(repo, rag, provider, settings, payload: dict) -> dict:
     follow_ups = FOLLOW_UPS if missing_product and REQUIREMENT_RE.search(question) else []
 
     query_parts = [question, product_name, category, standard_ref, " ".join(materials)]
-    passages = rag.retrieve(
+    retrieval = rag.retrieve_snapshot(
         " ".join(part for part in query_parts if part),
         payload.get("document_ids"),
         settings.retrieval_top_k,
     )
-    top_score = passages[0]["score"] if passages else 0.0
+    passages = retrieval.passages
     strong = [item for item in passages if item["score"] >= settings.retrieval_score_threshold]
-    if top_score < settings.retrieval_score_threshold:
+    if not strong:
         status = "insufficient"
     elif follow_ups:
         status = "needs_clarification"
@@ -64,7 +64,7 @@ def answer_query(repo, rag, provider, settings, payload: dict) -> dict:
                 + answer
             )
 
-    return {
+    result = {
         "evidence_status": status,
         "answer": answer,
         "follow_up_questions": follow_ups,
@@ -83,9 +83,12 @@ def answer_query(repo, rag, provider, settings, payload: dict) -> dict:
         "corpus": {
             "dataset_id": repo.dataset_meta.get("dataset_id"),
             "classification": repo.dataset_meta.get("classification"),
-            "document_count": len(repo.list_documents()),
+            "document_count": retrieval.snapshot.document_count,
+            "index_version": retrieval.snapshot.version,
         },
     }
+    rag.finalize(retrieval.snapshot)
+    return result
 
 
 def _quoted_answer(citations: list[dict]) -> str:

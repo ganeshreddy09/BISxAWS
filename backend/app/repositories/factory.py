@@ -19,4 +19,8 @@ def build_repository(settings: Settings):
     table = boto3.resource("dynamodb", **resource_kwargs).Table(settings.dynamodb_table_name)
     from app.repositories.dynamodb_repo import DynamoRepository
 
-    return DynamoRepository(table)
+    return DynamoRepository(
+        table,
+        max_query_pages=settings.dynamodb_query_max_pages,
+        max_query_items=settings.dynamodb_query_max_items,
+    )

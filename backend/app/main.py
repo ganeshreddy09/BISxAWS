@@ -28,8 +28,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     repository = build_repository(settings)
     store = build_store(settings)
     provider = build_provider(settings)
-    documents = repository.list_documents() if settings.data_backend == "memory" else []
-    if settings.app_env == "local":
+    # Defer DynamoDB reads until retrieval, avoiding network I/O at cold start.
+    documents = repository.list_documents() if settings.data_backend == "memory" else repository.list_documents
+    if settings.app_env == "local" and settings.data_backend == "memory":
         for document in documents:
             store.put_text(f"documents/{document.document_id}.txt", document.text)
 
@@ -58,7 +59,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.repo = repository
     app.state.store = store
     app.state.ai = provider
-    app.state.rag = RagIndex(provider, documents)
+    app.state.rag = RagIndex(provider, documents, settings.rag_max_documents, settings.rag_max_chunks,
+                             settings.rag_max_document_chars)
     register_exception_handlers(app)
     app.include_router(health.router)
     app.include_router(dashboard.router)

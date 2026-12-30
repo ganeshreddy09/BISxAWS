@@ -9,7 +9,8 @@ from app.models.domain import Certification, CorpusDocument, Manufacturer, Stand
 
 SEED_PATH = Path(__file__).resolve().parents[1] / "data" / "synthetic_seed.json"
 BLOCKED_SOURCE_HOSTS = ("bis.gov.in", "manakonline.in")
-BIS_DEMO_PATH = Path(__file__).resolve().parents[3] / "datasets" / "bis_demo.json"
+# Included in CodeUri. Keep this copy in sync with datasets/bis_demo.json.
+BIS_DEMO_PATH = Path(__file__).resolve().parents[1] / "data" / "bis_demo.json"
 
 
 def load_seed(path: Path | None = None) -> dict:
