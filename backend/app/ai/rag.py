@@ -118,7 +118,9 @@ class RagIndex:
         chunks = []
         try:
             for document, section, page, excerpt in pending:
-                vector = self.provider.embed(f"Clause {section} {excerpt}")
+                # Protected providers account indexing separately from user calls.
+                embed_index = getattr(self.provider, "embed_index", self.provider.embed)
+                vector = embed_index(f"Clause {section} {excerpt}")
                 frozen_vector = MappingProxyType(dict(vector)) if isinstance(vector, dict) else tuple(vector)
                 chunks.append(Chunk(document.document_id, f"{document.name} ({document.edition})",
                                     document.edition, section, page, excerpt[:500], frozen_vector))

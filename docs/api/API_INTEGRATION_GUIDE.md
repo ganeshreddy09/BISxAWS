@@ -2,9 +2,22 @@
 
 ## Run locally
 
-From the `backend/` directory, create/activate a virtual environment, install `requirements.txt`, then run `uvicorn app.main:app --reload --port 8000`. The OpenAPI UI is at `http://localhost:8000/docs`; the checked-in contract is [OPENAPI.yaml](OPENAPI.yaml).
+From the `backend/` directory, activate the existing virtual environment. For loopback-only development, explicitly opt into unauthenticated mode in PowerShell before starting the server
 
-The default local configuration uses an in-memory synthetic demonstration dataset, a local object store, and the mock AI provider. It does not require AWS credentials and does not call Bedrock. Copy `.env.example` to `.env` only when you need to override defaults; do not place secrets in source control.
+```powershell
+$env:APP_ENV = "local"
+$env:AUTH_ENABLED = "false"
+$env:ALLOW_LOCAL_UNAUTHENTICATED = "true"
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+The OpenAPI UI is at `http://localhost:8000/docs` in this mode. The checked-in
+contract is [OPENAPI.yaml](OPENAPI.yaml). See [AUTHENTICATION.md](AUTHENTICATION.md)
+for authenticated deployment configuration and trust limitations.
+See [API abuse protection](API_ABUSE_PROTECTION.md) for per-user quotas,
+configuration and the shared-store deployment requirement.
+
+The local data and AI defaults use an in-memory synthetic demonstration dataset, a local object store, and the mock AI provider. They do not require AWS credentials or call Bedrock. Copy `.env.example` to `.env` only when you need to override defaults; do not place secrets in source control.
 
 ## Base URL and common response shape
 
@@ -28,6 +41,79 @@ Configure the frontend origin with `CORS_ORIGINS` (comma-separated). The default
 | `GET /api/v1/trust-ledger?manufacturer_id=&event_type=&event_time_context=&link_status=&page=&page_size=` | Paginated events; event date/context and source-link status must be displayed. |
 
 Upload size defaults to 1 MiB per file and BulkVerify defaults to 1,000 data rows. These are configurable. See [OPENAPI.yaml](OPENAPI.yaml) for request and response formats.
+
+## Request and upload limits
+
+The following environment variables configure application limits. Values are
+validated at startup. Schema and configuration also have absolute upper bounds.
+Character counts use Python string length. Byte counts cover the encoded body.
+
+| Variable | Default | Applies to |
+| --- | ---: | --- |
+| `MAX_REQUEST_BYTES` | 4194304 | Entire HTTP request body, including multipart overhead |
+| `MAX_UPLOAD_BYTES` | 1048576 | Each uploaded file |
+| `MAX_BULK_ROWS` | 1000 | CSV data records, including empty records |
+| `MAX_CSV_FIELD_CHARS` | 512 | Each CSV field |
+| `MAX_PRODUCT_NAME_CHARS` | 200 | Product and CSV manufacturer names |
+| `MAX_CATEGORY_CHARS` | 120 | Product category |
+| `MAX_MATERIAL_CHARS` / `MAX_MATERIALS` | 120 / 50 | Material length and count |
+| `MAX_STANDARD_REF_CHARS` | 120 | Standard references |
+| `MAX_DOCUMENT_ID_CHARS` / `MAX_DOCUMENT_IDS` | 200 / 100 | Document IDs and filter identifiers |
+| `MAX_LABEL_CHARS` | 200 | Comparison labels |
+| `MAX_QUERY_CHARS` | 2000 | Compliance question |
+| `MAX_EXTRACTED_TEXT_CHARS` | 200000 | Each comparison document, including PDF page markers |
+| `MAX_PDF_PAGES` / `MAX_PDF_PAGE_CHARS` | 100 / 50000 | Local opt-in PDF page count and extracted characters per page |
+| `MAX_PDF_PROCESSING_SECONDS` | 5 | Cooperative time budget per PDF |
+| `MAX_DOCUMENT_CLAUSES` | 2000 | Clause headings per comparison document |
+| `MAX_BULK_LOOKUPS` | 100 | Distinct query-eligible CSV lookups |
+| `BULK_MAX_CONCURRENT` / `DOCUMENT_MAX_CONCURRENT` | 2 / 2 | Concurrent workloads per application instance |
+| `COMPLIANCE_MAX_CONCURRENT` | 2 | Concurrent compliance workloads per instance |
+| `MAX_BULK_QUERY_PAGES` / `MAX_BULK_QUERY_ITEMS` | 25 / 10000 | Aggregate DynamoDB bulk query bounds |
+| `MAX_BULK_RESULT_ROWS` | 1000 | Maximum emitted bulk rows |
+| `MAX_BULK_CERTIFICATION_IDS` / `MAX_BULK_MANUFACTURER_IDS` | 10000 / 10000 | Total emitted IDs, including repeats |
+| `MAX_BULK_RESPONSE_BYTES` | 4194304 | Encoded JSON or CSV response bytes |
+| `REQUEST_BODY_READ_TIMEOUT_SECONDS` | 15 | Cooperative application JSON and multipart read deadline |
+| `DYNAMODB_CONNECT_TIMEOUT_SECONDS` / `DYNAMODB_READ_TIMEOUT_SECONDS` | 3 / 10 | SDK connection and read timeouts |
+| `DYNAMODB_TOTAL_MAX_ATTEMPTS` | 3 | Total SDK attempts per call, including the initial attempt |
+
+CSV accepts UTF-8 with an optional BOM and a unique `identifier` header.
+Optional headers are `identifier_type`, `manufacturer_name`, and `standard_ref`.
+Malformed quoting, inconsistent column counts, binary controls and unknown
+headers are rejected. Empty records are skipped after counting toward the limit.
+Repeated identifiers retain the duplicate classification. Text and Markdown
+uploads must be UTF-8. PDF uploads require a PDF signature and a readable,
+unencrypted document with extractable text.
+
+Errors use the common `error` envelope. Oversized bodies or files return 413
+with `REQUEST_TOO_LARGE` or `FILE_TOO_LARGE`. Document limits return 413 with
+`DOCUMENT_TOO_LARGE`. Invalid CSV or PDF content returns 400, including
+`INVALID_FILE`, `INVALID_HEADER`, or `INVALID_DOCUMENT`. Excess CSV records or
+field lengths return 400 with `TOO_MANY_ROWS` or `CSV_FIELD_TOO_LONG`.
+Schema and configured JSON field limits return 422 with `VALIDATION_ERROR`.
+Malformed JSON returns 400 with `INVALID_JSON`. Saturated workloads return 503
+with `WORKLOAD_BUSY`. PDF processing is disabled in production. See
+[Upload security](UPLOAD_SECURITY.md) for local opt-in and isolation limitations.
+Bulk response budget failures return 413 `BULK_RESPONSE_LIMIT_EXCEEDED`.
+Aggregate query budget failures return 422 `BULK_QUERY_LIMIT_EXCEEDED`.
+Unknown nonempty CSV type hints return 400 `INVALID_TYPE_HINT`. Multipart read
+deadline expiry returns 408 `UPLOAD_TIMEOUT` for multipart or 408
+`REQUEST_READ_TIMEOUT` for JSON.
+Unsupported media types return 415. Missing authentication and insufficient
+permissions return 401 and 403 respectively.
+
+Bulk verification and comparison authorize the analyst before parsing multipart
+data. API Gateway checks the token scope, while the application also requires
+the trusted `BIS-Analyst` group. Gateway scope checks alone cannot enforce that
+group requirement. A request with an excessive declared length can be rejected
+before authorization. The request stream limit also applies when length is absent.
+
+PDF page extraction can consume CPU and allocate decompressed content before a
+page-length check runs. The cooperative time budget is checked between parser
+operations and returns `DOCUMENT_PROCESSING_LIMIT` with status 422 when exceeded.
+It cannot interrupt an individual parser operation. In-process parsing cannot guarantee a hard time or memory
+limit for hostile PDFs. For public uploads, evaluate isolated workers with
+enforced process time and memory limits, and malware scanning. Gateway and runtime
+limits still apply before the application receives the request.
 
 ## Frontend handling guidance
 

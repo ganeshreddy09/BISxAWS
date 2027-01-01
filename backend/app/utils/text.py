@@ -83,15 +83,17 @@ def collapse_ws(text: str) -> str:
 
 
 def csv_safe(value: str) -> str:
-    if value and value[0] in "=+-@":
-        return "'" + value
-    return value
+    """Normalize line endings and neutralize formula-like lines in a CSV cell."""
+    lines = value.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    return "\n".join("'" + line if line.lstrip().startswith(("=", "+", "-", "@")) else line
+                     for line in lines)
 
 
 def decode_text(data: bytes) -> str:
-    for encoding in ("utf-8-sig", "utf-8"):
-        try:
-            return data.decode(encoding)
-        except UnicodeDecodeError:
-            continue
-    raise ValueError("File is not valid UTF-8 text.")
+    try:
+        text = data.decode("utf-8-sig", errors="strict")
+    except UnicodeDecodeError:
+        raise ValueError("File is not valid UTF-8 text.") from None
+    if any((ord(c) < 32 and c not in "\r\n\t") or 127 <= ord(c) <= 159 for c in text):
+        raise ValueError("File contains binary or control characters.")
+    return text

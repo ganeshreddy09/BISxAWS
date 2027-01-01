@@ -2,8 +2,16 @@
 
 from __future__ import annotations
 
+import os
+
 import pytest
 from fastapi.testclient import TestClient
+
+# The module-level ASGI app is constructed during import. Tests deliberately
+# opt into local-only unauthenticated mode before importing it.
+os.environ.setdefault("APP_ENV", "test")
+os.environ.setdefault("AUTH_ENABLED", "false")
+os.environ.setdefault("ALLOW_LOCAL_UNAUTHENTICATED", "true")
 
 from app.config import Settings
 from app.main import create_app
@@ -13,6 +21,8 @@ from app.main import create_app
 def settings(tmp_path) -> Settings:
     return Settings(
         app_env="local",
+        auth_enabled=False,
+        allow_local_unauthenticated=True,
         data_backend="memory",
         ai_provider="mock",
         local_data_dir=str(tmp_path),

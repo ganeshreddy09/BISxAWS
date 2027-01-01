@@ -68,6 +68,13 @@ class DynamoRepository:
             rows = [row for row in rows if row.identifier == identifier]
         return sorted(rows, key=lambda row: (row.identifier, row.certification_id))
 
+    def load_bulk_certifications(self, budget, keys: set[tuple[str, str]]) -> list[Certification]:
+        """Read the certification partition once under the bulk request budget."""
+        items = self._query_all(entity_type="CERTIFICATION", budget=budget,
+                                KeyConditionExpression=Key("PK").eq("CERTIFICATION"))
+        rows = (_model(Certification, item) for item in items)
+        return [row for row in rows if (row.identifier, row.category) in keys]
+
     def list_trust_events(
         self,
         manufacturer_id: str | None = None,
@@ -127,7 +134,7 @@ class DynamoRepository:
                 _validate_payload_identity(item)
         return [item for item in items if item.get("PK") == entity_type]
 
-    def _query_all(self, *, entity_type=None, manufacturer_id=None, **conditions) -> list[dict]:
+    def _query_all(self, *, entity_type=None, manufacturer_id=None, budget=None, **conditions) -> list[dict]:
         """Read a bounded query completely or fail without returning partial results."""
         items = []
         start_key = None
@@ -135,6 +142,8 @@ class DynamoRepository:
             remaining = self._max_query_items - len(items)
             if remaining <= 0:
                 break
+            if budget is not None:
+                remaining = budget.begin_page(remaining)
             kwargs = {**conditions, "Limit": remaining}
             if start_key:
                 kwargs["ExclusiveStartKey"] = start_key
@@ -145,6 +154,13 @@ class DynamoRepository:
             if not isinstance(response, dict) or not isinstance(response.get("Items"), list):
                 raise APIError(503, "INVALID_DATA_RESPONSE", "The data query returned an invalid response.")
             page = response["Items"]
+            if len(page) > remaining:
+                raise APIError(503, "INVALID_DATA_RESPONSE", "The data query returned an invalid response.")
+            if budget is not None:
+                scanned = response.get("ScannedCount", len(page))
+                if isinstance(scanned, bool) or not isinstance(scanned, int) or not len(page) <= scanned <= remaining:
+                    raise APIError(503, "INVALID_DATA_RESPONSE", "The data query returned an invalid response.")
+                budget.record_items(scanned)
             for item in page:
                 _validate_identity(item, entity_type, manufacturer_id)
             key = response.get("LastEvaluatedKey", {})

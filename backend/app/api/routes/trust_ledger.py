@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query, Request
 
 from app.config import DATASET_WARNING
 from app.schemas.common import envelope
+from app.schemas.requests import validate_filter
 from app.services.trust_ledger import list_events
 
 router = APIRouter(prefix="/api/v1", tags=["TrustLedger"])
@@ -21,9 +22,10 @@ def trust_ledger(
     ),
     event_time_context: str | None = Query(default=None, pattern="^(historical|current)$"),
     link_status: str | None = Query(default=None, pattern="^(linked|unlinked)$"),
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=1000000),
     page_size: int = Query(default=20, ge=1, le=100),
 ) -> dict:
+    validate_filter(manufacturer_id, "manufacturer_id", request.app.state.settings.max_document_id_chars)
     rows, meta = list_events(
         request.app.state.repo,
         page,

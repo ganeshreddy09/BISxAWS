@@ -3,13 +3,31 @@
 from __future__ import annotations
 
 import json
+import asyncio
 
 import boto3
 import pytest
 
 from app.ai.provider import BedrockProvider, build_provider
+from app.ai.cost_guard import LocalAIUsageStore, ProtectedAI
 from app.config import Settings
+from app.core.auth import Principal
 from app.core.errors import APIError
+from app.core.workloads import Workload
+
+
+def run_fake_provider(provider, settings, operation, *args):
+    async def run():
+        guard = ProtectedAI(provider, settings, LocalAIUsageStore(10))
+        with Workload("test", 1).reserve() as work:
+            return await guard.run(work, Principal("test-user", frozenset()), getattr(guard, operation), *args)
+    return asyncio.run(run())
+
+
+def fake_bedrock_settings():
+    return Settings(app_env="test", auth_enabled=True, allow_test_ai_client=True, ai_provider="bedrock",
+                    jwt_issuer="https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_TestPool",
+                    jwt_audience="TestClient123", bedrock_chat_model_id="amazon.nova-micro-v1:0")
 
 
 def test_sufficient_answer_cites_marking_clause(client):
@@ -108,7 +126,7 @@ def test_short_question_is_rejected(client):
 def test_bedrock_provider_uses_injected_client_only():
     class FakeBody:
         def read(self):
-            return json.dumps({"embedding": [0.2, 0.4]}).encode("utf-8")
+            return json.dumps({"embedding": [0.2, 0.4], "inputTextTokenCount": 2}).encode("utf-8")
 
     class FakeRuntime:
         def __init__(self):
@@ -120,13 +138,14 @@ def test_bedrock_provider_uses_injected_client_only():
 
         def converse(self, **kwargs):
             self.calls.append(("converse", kwargs))
-            return {"output": {"message": {"role": "assistant", "content": [{"text": "Quoted only."}]}}}
+            return {"output": {"message": {"role": "assistant", "content": [{"text": "Quoted only."}]}},
+                    "usage": {"inputTokens": 4, "outputTokens": 2}}
 
     runtime = FakeRuntime()
-    settings = Settings(ai_provider="bedrock", bedrock_chat_model_id="amazon.nova-micro-v1:0")
+    settings = fake_bedrock_settings()
     provider = BedrockProvider(settings, client=runtime)
-    assert provider.embed("demo widget") == [0.2, 0.4]
-    assert provider.generate("system", "passage") == "Quoted only."
+    assert run_fake_provider(provider, settings, "embed", "demo widget") == [0.2, 0.4]
+    assert run_fake_provider(provider, settings, "generate", "system", "passage") == "Quoted only."
     assert runtime.calls[0][1]["modelId"] == settings.bedrock_embed_model_id
     assert runtime.calls[1][1]["modelId"] == "amazon.nova-micro-v1:0"
     assert runtime.calls[1][1]["inferenceConfig"]["temperature"] == 0
@@ -137,9 +156,10 @@ def test_bedrock_failure_becomes_provider_error():
         def converse(self, **_kwargs):
             raise RuntimeError("network down")
 
-    provider = BedrockProvider(Settings(ai_provider="bedrock"), client=FailingRuntime())
+    settings = fake_bedrock_settings()
+    provider = BedrockProvider(settings, client=FailingRuntime())
     with pytest.raises(APIError) as caught:
-        provider.generate("system", "passage")
+        run_fake_provider(provider, settings, "generate", "system", "passage")
     assert caught.value.status_code == 503
     assert caught.value.code == "AI_PROVIDER_ERROR"
     assert "secret" not in caught.value.message.lower()
